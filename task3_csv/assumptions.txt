@@ -1,0 +1,75 @@
+Task 1.3 - CSV Data Import to a Database
+========================================
+
+Assumptions and design decisions
+--------------------------------
+
+The CSV file
+The input is users.csv (UTF-8) with a header row:
+    name,email
+I made a sample file with 7 rows and deliberately put some messy data
+in it to test the script:
+- the same user twice (same email)
+- an invalid email ("not-an-email")
+- a row with an empty name
+
+Reading the CSV
+I used Python's built-in csv module, specifically csv.DictReader, which
+gives each row as a dictionary keyed by the header names. The file is
+opened in a "with" block so it gets closed automatically.
+
+Cleaning the data
+- Extra spaces are trimmed from names and emails with .strip().
+- Emails are converted to lowercase, so "Rahul@Example.com" and
+  "rahul@example.com" are treated as the same user.
+
+Validation
+I don't trust input data as-is. A row is skipped (and a message is
+printed) if:
+- the name is empty
+- the email has no "@"
+- the part after the "@" has no "." (e.g. "user@localhost")
+This is only a basic format check. It doesn't confirm the address
+actually exists.
+
+Database design (users.db)
+    id    INTEGER PRIMARY KEY AUTOINCREMENT
+    name  TEXT NOT NULL
+    email TEXT NOT NULL UNIQUE
+I use email as the unique identifier, since two people can have the
+same name but shouldn't share an email.
+
+Handling duplicates
+Because email is UNIQUE and I insert with INSERT OR IGNORE, a user whose
+email is already in the table isn't added again. After each insert I
+check cur.rowcount; if it's 0, the row is reported as
+"SKIPPED (duplicate)". This also means running the script a second time
+won't create duplicate rows.
+
+Avoiding SQL injection
+All inserts use parameterized queries (? placeholders), so CSV values
+are always treated as data, never as SQL. That matters here because CSV
+files often come from outside sources you don't control.
+
+Result with the sample file
+7 rows read -> 2 skipped as invalid, 1 skipped as a duplicate,
+4 users stored.
+
+Code structure
+Six functions: is_valid_user, read_users, create_table, insert_users,
+display_users and main.
+
+Limitations and what I'd improve
+- Use a stricter email check (a regex or a validation library).
+- Handle CSVs with missing columns or broken rows more gracefully.
+  Right now the script expects "name" and "email" columns to exist.
+- Write skipped rows to a separate log or report file instead of only
+  printing them.
+
+How to run
+----------
+    python import_users.py
+No extra installs needed, since csv and sqlite3 are built into Python.
+
+Skipped rows are reported, and the stored users are printed as:
+    id | name | email

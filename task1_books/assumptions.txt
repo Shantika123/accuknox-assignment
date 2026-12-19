@@ -1,0 +1,63 @@
+1.1 - API Data Retrieval and Storage
+====================================
+
+Assumptions and design decisions
+--------------------------------
+
+API
+The task didn't name an API, so I picked the Open Library Search API
+(https://openlibrary.org/search.json). It's free, public and doesn't
+need a key. The script searches for "python" and pulls the first 5 results.
+
+Which fields I used
+- title            -> "title"
+- author           -> "author_name" (this comes back as a list)
+- publication year -> "first_publish_year"
+
+Books with more than one author
+Open Library gives authors as a list, but SQLite can't store a list
+directly. So I join the names into one string, for example
+"Mark Lutz, David Ascher".
+
+Missing data
+Not every record is complete, so:
+- no author -> stored as "Unknown"
+- no publication year -> stored as NULL
+- no title -> the book is skipped. Title is NOT NULL, and because I use
+  INSERT OR IGNORE, SQLite just skips that row instead of crashing.
+
+Data types
+publication_year is an INTEGER, since a year is just a whole number.
+
+Avoiding SQL injection
+Every insert uses parameterized queries (? placeholders) rather than
+f-strings. Whatever comes back from the API is treated as data and never
+run as SQL.
+
+Duplicates
+I treat two rows as the same book if the title, author and year all
+match. A UNIQUE(title, author, publication_year) constraint plus
+INSERT OR IGNORE means running the script again won't add the same
+books twice.
+
+Error handling
+The request has a 10-second timeout and calls raise_for_status(), so
+4xx/5xx responses are caught. So if f the network or the API fails, then the
+script prints a clear message and exits instead of throwing a traceback.
+
+Displaying the data
+After inserting, I read the books back from the database with a SELECT
+and I will print them. This shows the data really made it into the table,
+rather than just echoing what the API returned.
+
+Code structure
+I split the code into small functions (fetch_books, create_table,
+insert_books, display_books, main) so each one does a single job.
+
+How to run
+----------
+    pip install requests
+    python books.py
+
+The books are saved to books.db and printed as:
+    id | title | author | publication_year
